@@ -334,7 +334,7 @@ export default function NoteEditorSidebar({
                       <div
                         ref={noteMenuRef}
                         role="menu"
-                        className="fixed z-[100] w-40 max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-white/10 bg-[#202027] p-1.5 shadow-xl shadow-black/40"
+                        className="note-editor-menu fixed z-[100] w-40 max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-white/10 bg-[#202027] p-1.5 shadow-xl shadow-black/40"
                         style={{
                           left: 0,
                           top: 0,

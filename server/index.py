@@ -39,11 +39,21 @@ def create_app():
     )
     if app.config["JWT_ACCESS_TOKEN_SECONDS"] <= 0:
         raise ValueError("JWT_ACCESS_TOKEN_SECONDS must be greater than zero.")
+    is_lambda = bool(
+        os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+        or os.getenv("AWS_EXECUTION_ENV", "").startswith("AWS_Lambda")
+    )
+    default_cookie_secure = "true" if is_lambda else "false"
+    default_cookie_samesite = "None" if is_lambda else "Lax"
+
     app.config["JWT_COOKIE_NAME"] = "access_token"
     app.config["JWT_COOKIE_SECURE"] = os.getenv(
-        "JWT_COOKIE_SECURE", "false"
+        "JWT_COOKIE_SECURE", default_cookie_secure
     ).lower() in {"1", "true", "yes"}
-    app.config["JWT_COOKIE_SAMESITE"] = os.getenv("JWT_COOKIE_SAMESITE", "Lax")
+    raw_samesite = os.getenv("JWT_COOKIE_SAMESITE", default_cookie_samesite).strip()
+    app.config["JWT_COOKIE_SAMESITE"] = (
+        raw_samesite.capitalize() if raw_samesite else default_cookie_samesite
+    )
     if app.config["JWT_COOKIE_SAMESITE"] not in {"Lax", "Strict", "None"}:
         raise ValueError("JWT_COOKIE_SAMESITE must be Lax, Strict, or None.")
     if (
@@ -54,13 +64,18 @@ def create_app():
 
     # CORS configuration
     import re
-    client_origin = os.getenv("CLIENT_ORIGIN", "http://localhost:5173")
+    raw_client_origins = os.getenv("CLIENT_ORIGIN", "http://localhost:5173")
+    client_origins = [
+        origin.strip().rstrip("/")
+        for origin in raw_client_origins.split(",")
+        if origin.strip()
+    ]
     localhost_regex = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
     CORS(
         app,
         supports_credentials=True,
         origins=[
-            client_origin,
+            *client_origins,
             "http://localhost:5173",
             "http://127.0.0.1:5173",
             "http://localhost:5174",

@@ -23,6 +23,7 @@ import NoteEditorHeader from './NoteEditorHeader';
 import NoteEditorSidebar from './NoteEditorSidebar';
 import NoteEditorStatusBar from './NoteEditorStatusBar';
 import NoteFormattingToolbar from './NoteFormattingToolbar';
+import './NoteEditor.css';
 
 const SELECTION_TOOLBAR_DELAY_MS = 300;
 
@@ -1067,6 +1068,41 @@ export default function NoteEditor({
   };
 
   const handleEditorKeyDown = (event) => {
+    if (event.key === 'Enter' && event.ctrlKey) {
+      const editor = editorRef.current;
+      const selection = window.getSelection();
+      if (!editor || !selection?.rangeCount) return;
+
+      const anchorNode = selection.anchorNode;
+      const anchorElement = anchorNode?.nodeType === Node.ELEMENT_NODE
+        ? anchorNode
+        : anchorNode?.parentElement;
+      const codeBlock = anchorElement?.closest('pre');
+
+      if (codeBlock && editor.contains(codeBlock)) {
+        event.preventDefault();
+
+        const paragraph = document.createElement('p');
+        paragraph.innerHTML = '<br>';
+
+        if (codeBlock.nextSibling) {
+          editor.insertBefore(paragraph, codeBlock.nextSibling);
+        } else {
+          editor.appendChild(paragraph);
+        }
+
+        const caretRange = document.createRange();
+        caretRange.setStart(paragraph, 0);
+        caretRange.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(caretRange);
+
+        handleEditorInput();
+        updateCursorPos();
+      }
+      return;
+    }
+
     if (event.key === 'Tab') {
       event.preventDefault();
       runEditorCommand('insertHTML', '&nbsp;&nbsp;&nbsp;&nbsp;');
@@ -1291,7 +1327,7 @@ export default function NoteEditor({
   }
 
   return (
-    <div className="Scroller h-screen w-full bg-[#18181b] text-[#f4f4f5] flex flex-col overflow-hidden font-sans select-text">
+    <div className="note-editor-app Scroller h-screen w-full bg-[#18181b] text-[#f4f4f5] flex flex-col overflow-hidden font-sans select-text">
       <NoteEditorHeader
         skill={skill}
         activeSubtopic={activeSubtopic}
