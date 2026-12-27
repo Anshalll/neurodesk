@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { apiFetch } from '../utils/api';
+import { apiFetch, setAuthToken } from '../utils/api';
 
 const AuthContext = createContext(null);
 
@@ -26,6 +26,8 @@ export function AuthProvider({ children }) {
           if (isMounted) {
             if (data.user) {
               setUser(data.user);
+            } else {
+              setAuthToken(null);
             }
           }
         }
@@ -62,6 +64,9 @@ export function AuthProvider({ children }) {
         throw new Error(data.error || 'Failed to sign in. Please check your credentials.');
       }
 
+      if (data.access_token) {
+        setAuthToken(data.access_token);
+      }
       setUser(data.user);
       return data.user;
     } catch (err) {
@@ -99,6 +104,9 @@ export function AuthProvider({ children }) {
         throw new Error(data.error || 'Failed to create account. Please try again.');
       }
 
+      if (data.access_token) {
+        setAuthToken(data.access_token);
+      }
       setUser(data.user);
       return data.user;
     } catch (err) {
@@ -222,6 +230,9 @@ export function AuthProvider({ children }) {
         throw new Error(data.error || 'Failed to sign in with Google.');
       }
 
+      if (data.access_token) {
+        setAuthToken(data.access_token);
+      }
       setUser(data.user);
       return data.user;
     } catch (err) {
@@ -242,6 +253,7 @@ export function AuthProvider({ children }) {
     } catch {
       // ignore network errors on logout
     } finally {
+      setAuthToken(null);
       setUser(null);
       setError(null);
     }

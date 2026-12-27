@@ -26,12 +26,12 @@ def _is_valid_email(email: str) -> bool:
     return bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email or ""))
 
 
-def _set_auth_cookie(response, user, credential):
+def _create_access_token(user, credential):
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(
         seconds=current_app.config["JWT_ACCESS_TOKEN_SECONDS"]
     )
-    token = jwt.encode(
+    return jwt.encode(
         {
             "sub": str(user.id),
             "ver": credential.token_version,
@@ -41,6 +41,9 @@ def _set_auth_cookie(response, user, credential):
         current_app.config["JWT_SECRET_KEY"],
         algorithm="HS256",
     )
+
+
+def _set_auth_cookie(response, token):
     response.set_cookie(
         current_app.config["JWT_COOKIE_NAME"],
         token,
@@ -105,13 +108,15 @@ def register():
     db.session.add(credential)
     db.session.commit()
 
+    token = _create_access_token(new_user, credential)
     response = jsonify(
         {
             "message": "Account created successfully.",
             "user": new_user.to_dict(),
+            "access_token": token,
         }
     )
-    return _set_auth_cookie(response, new_user, credential), 201
+    return _set_auth_cookie(response, token), 201
 
 
 @auth_bp.route("/login", methods=["POST"])
@@ -134,13 +139,15 @@ def login():
         credential.token_version = secrets.token_hex(16)
         db.session.commit()
 
+    token = _create_access_token(user, credential)
     response = jsonify(
         {
             "message": "Signed in successfully.",
             "user": user.to_dict(),
+            "access_token": token,
         }
     )
-    return _set_auth_cookie(response, user, credential)
+    return _set_auth_cookie(response, token)
 
 
 @auth_bp.route("/google", methods=["POST"])
@@ -180,13 +187,15 @@ def google_auth():
         credential.token_version = secrets.token_hex(16)
         db.session.commit()
 
+    token = _create_access_token(user, credential)
     response = jsonify(
         {
             "message": "Signed in successfully with Google.",
             "user": user.to_dict(),
+            "access_token": token,
         }
     )
-    return _set_auth_cookie(response, user, credential)
+    return _set_auth_cookie(response, token)
 
 
 @auth_bp.route("/me", methods=["GET"])

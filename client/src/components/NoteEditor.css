@@ -1,0 +1,213 @@
+.note-editor-app,
+.note-editor-dialog,
+.note-editor-menu {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.note-editor-app .Scroller::-webkit-scrollbar,
+.note-editor-dialog .Scroller::-webkit-scrollbar,
+.note-editor-menu .Scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.note-editor-app .obsidian-callout,
+.note-editor-dialog .obsidian-callout,
+.note-editor-menu .obsidian-callout {
+  border-left-width: 4px;
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 16px 0;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.note-editor-app .obsidian-callout-note,
+.note-editor-dialog .obsidian-callout-note,
+.note-editor-menu .obsidian-callout-note {
+  border-left-color: #7057ff;
+  background: rgba(112, 87, 255, 0.07);
+}
+
+.note-editor-app .obsidian-callout-tip,
+.note-editor-dialog .obsidian-callout-tip,
+.note-editor-menu .obsidian-callout-tip {
+  border-left-color: #10b981;
+  background: rgba(16, 185, 129, 0.07);
+}
+
+.note-editor-app .obsidian-callout-warning,
+.note-editor-dialog .obsidian-callout-warning,
+.note-editor-menu .obsidian-callout-warning {
+  border-left-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.07);
+}
+
+.note-editor-app .obsidian-callout-important,
+.note-editor-dialog .obsidian-callout-important,
+.note-editor-menu .obsidian-callout-important {
+  border-left-color: #06b6d4;
+  background: rgba(6, 182, 212, 0.07);
+}
+
+.note-editor-app .obsidian-wikilink,
+.note-editor-dialog .obsidian-wikilink,
+.note-editor-menu .obsidian-wikilink {
+  color: #a78bfa;
+  text-decoration: underline;
+  text-decoration-color: rgba(167, 139, 250, 0.4);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.note-editor-app .obsidian-wikilink:hover,
+.note-editor-dialog .obsidian-wikilink:hover,
+.note-editor-menu .obsidian-wikilink:hover {
+  color: #c4b5fd;
+  text-decoration-color: #c4b5fd;
+  background-color: rgba(167, 139, 250, 0.1);
+  border-radius: 3px;
+}
+
+.note-editor-app .obsidian-tag,
+.note-editor-dialog .obsidian-tag,
+.note-editor-menu .obsidian-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background-color: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.note-editor-app .obsidian-tag:hover,
+.note-editor-dialog .obsidian-tag:hover,
+.note-editor-menu .obsidian-tag:hover {
+  background-color: rgba(129, 140, 248, 0.2);
+  color: #a5b4fc;
+}
+
+.note-editor-app .note-rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #71717a;
+  pointer-events: none;
+}
+
+.note-editor-app .note-rich-editor > * + *,
+.note-editor-dialog .note-rich-editor > * + *,
+.note-editor-menu .note-rich-editor > * + * {
+  margin-top: 0.9rem;
+}
+
+.note-editor-app .note-rich-editor h1,
+.note-editor-app .note-rich-editor h2,
+.note-editor-app .note-rich-editor h3,
+.note-editor-app .note-rich-editor h4 {
+  color: #fafafa;
+  font-weight: 650;
+  line-height: 1.3;
+  margin-top: 1.6rem;
+}
+
+.note-editor-app .note-rich-editor h1 { font-size: 1.9rem; }
+.note-editor-app .note-rich-editor h2 { font-size: 1.5rem; }
+.note-editor-app .note-rich-editor h3 { font-size: 1.2rem; }
+.note-editor-app .note-rich-editor h4 { font-size: 1.05rem; }
+
+.note-editor-app .note-rich-editor ul,
+.note-editor-app .note-rich-editor ol {
+  padding-left: 1.5rem;
+}
+
+.note-editor-app .note-rich-editor ul { list-style: disc; }
+.note-editor-app .note-rich-editor ol { list-style: decimal; }
+
+.note-editor-app .note-rich-editor blockquote {
+  border-left: 3px solid #818cf8;
+  color: #a1a1aa;
+  padding: 0.25rem 0 0.25rem 1rem;
+}
+
+.note-editor-app .note-rich-editor pre,
+.note-editor-app .note-math-preview pre {
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.75rem;
+  background: #101014;
+  padding: 1rem;
+  color: #c4b5fd;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.note-editor-app .note-rich-editor pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.note-editor-app .note-rich-editor code {
+  border-radius: 0.3rem;
+  background: rgba(255, 255, 255, 0.07);
+  padding: 0.15rem 0.35rem;
+  color: #c4b5fd;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+.note-editor-app .note-rich-editor math,
+.note-editor-dialog .note-rich-editor math,
+.note-editor-dialog .note-math-preview math {
+  display: block;
+  overflow-x: auto;
+  color: #f4f4f5;
+  font-family: 'Times New Roman', serif;
+  font-size: 1.3rem;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.note-editor-dialog .note-math-preview math {
+  font-size: 1.45rem;
+}
+
+.note-editor-app .note-rich-editor a {
+  color: #a5b4fc;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note-editor-app .note-rich-editor img {
+  display: block;
+  max-width: 100%;
+  max-height: 32rem;
+  border-radius: 0.85rem;
+  object-fit: contain;
+}
+
+.note-editor-app .note-rich-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: transparent;
+}
+
+.note-editor-app .note-rich-editor th,
+.note-editor-app .note-rich-editor td {
+  min-width: 5rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.6rem 0.75rem;
+  vertical-align: top;
+  background-color: transparent;
+}
+
+.note-editor-app .note-rich-editor hr {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  margin: 1.5rem 0;
+}
