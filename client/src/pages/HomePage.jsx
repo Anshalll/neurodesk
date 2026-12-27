@@ -303,7 +303,7 @@ function HomePage() {
                 ))}
               </div>
               <Link to="/pricing" className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-indigo-300 transition hover:text-indigo-200">
-                See AI token packs <ArrowRight size={15} />
+                See AI question plans <ArrowRight size={15} />
               </Link>
             </div>
             <div className="rounded-[22px] border border-white/[0.08] bg-[#15161e] p-4 shadow-[0_30px_90px_-50px_rgba(105,90,255,0.4)] sm:p-6">

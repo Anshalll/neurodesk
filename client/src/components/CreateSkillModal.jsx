@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   X,
   FolderPlus,
@@ -15,6 +16,7 @@ export default function CreateSkillModal({ isOpen, onClose, onCreateSkill }) {
   const [roadmap, setRoadmap] = useState([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
+  const [creditsExhausted, setCreditsExhausted] = useState(false);
 
   if (!isOpen) return null;
 
@@ -38,6 +40,7 @@ export default function CreateSkillModal({ isOpen, onClose, onCreateSkill }) {
 
     setRoadmap([]);
     setGenerationError('');
+    setCreditsExhausted(false);
     setIsGenerating(true);
     try {
       await onCreateSkill(newSkill, (module) => {
@@ -46,6 +49,7 @@ export default function CreateSkillModal({ isOpen, onClose, onCreateSkill }) {
       onClose();
     } catch (error) {
       setGenerationError(error.message || 'Could not generate the learning roadmap.');
+      setCreditsExhausted(error?.code === 'AI_CREDITS_EXHAUSTED');
     } finally {
       setIsGenerating(false);
     }
@@ -149,7 +153,14 @@ export default function CreateSkillModal({ isOpen, onClose, onCreateSkill }) {
                 </ol>
               )}
               {generationError && (
-                <p className="mt-2 text-xs text-rose-300">{generationError}</p>
+                <div className="mt-2 text-xs text-rose-300">
+                  <p>{generationError}</p>
+                  {creditsExhausted && (
+                    <Link to="/pricing" onClick={onClose} className="mt-1 inline-block font-semibold text-indigo-300 hover:text-indigo-200">
+                      Choose a question plan
+                    </Link>
+                  )}
+                </div>
               )}
             </section>
           )}

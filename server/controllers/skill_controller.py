@@ -24,6 +24,13 @@ from llm.llm import (
 )
 from models.skills import Skill, Page, Note
 from middleware.isuserauthenticated import get_authenticated_user
+from services.ai_credits import (
+    complete_reserved_ai_question,
+    get_or_create_ai_usage,
+    release_ai_question,
+    reserve_ai_question,
+    serialize_ai_usage,
+)
 
 skill_bp = Blueprint("skills", __name__, url_prefix="/api/skills")
 
@@ -362,11 +369,39 @@ def create_skill_with_roadmap():
     if Skill.query.filter_by(id=skill_id).first():
         return jsonify({"error": "A skill with this ID already exists."}), 409
 
+    if not reserve_ai_question(user.id):
+        usage = get_or_create_ai_usage(user.id)
+        if (
+            usage.reserved_questions > 0
+            and usage.free_questions_remaining + usage.paid_questions_remaining > 0
+        ):
+            return (
+                jsonify(
+                    {
+                        "code": "AI_REQUEST_IN_PROGRESS",
+                        "error": "An AI response is already being generated. Try again shortly.",
+                    }
+                ),
+                409,
+            )
+        return (
+            jsonify(
+                {
+                    "code": "AI_CREDITS_EXHAUSTED",
+                    "error": "You have used all your AI questions. Choose a plan to continue.",
+                    "usage": serialize_ai_usage(usage),
+                }
+            ),
+            402,
+        )
+
     try:
         roadmap_stream = open_skill_roadmap_stream(name, goal)
     except AIConfigurationError as error:
+        release_ai_question(user.id)
         return jsonify({"error": str(error)}), 503
     except OpenAIError:
+        release_ai_question(user.id)
         current_app.logger.exception("Could not start skill roadmap generation")
         return jsonify({"error": "The AI service request failed. Please try again."}), 502
 
@@ -393,10 +428,12 @@ def create_skill_with_roadmap():
     except SQLAlchemyError:
         db.session.rollback()
         roadmap_stream.close()
+        release_ai_question(user.id)
         current_app.logger.exception("Could not save skill before roadmap generation")
         return jsonify({"error": "Could not save the skill workspace."}), 500
 
     skill_payload = skill.to_dict()
+    reservation_pending = [True]
 
     def generate_events():
         yield f"data: {json.dumps({'type': 'skill', 'skill': skill_payload})}\n\n"
@@ -456,7 +493,12 @@ def create_skill_with_roadmap():
                 db.session.commit()
                 yield f"data: {json.dumps({'type': 'module', 'module': topic})}\n\n"
 
-            yield f"data: {json.dumps({'type': 'done', 'count': len(modules)})}\n\n"
+            usage = complete_reserved_ai_question(user_id)
+            if not usage:
+                yield f"data: {json.dumps({'type': 'error', 'code': 'AI_CREDITS_EXHAUSTED', 'message': 'You have used all your AI questions. Choose a plan to continue.'})}\n\n"
+                return
+            reservation_pending[0] = False
+            yield f"data: {json.dumps({'type': 'done', 'count': len(modules), 'usage': usage})}\n\n"
         except AIResponseError as error:
             db.session.rollback()
             current_app.logger.warning("Skill roadmap generation failed: %s", error)
@@ -470,6 +512,8 @@ def create_skill_with_roadmap():
             current_app.logger.exception("Could not save a generated roadmap module")
             yield f"data: {json.dumps({'type': 'error', 'message': 'Could not save a roadmap module.'})}\n\n"
         finally:
+            if reservation_pending[0]:
+                release_ai_question(user_id)
             roadmap_stream.close()
 
     response = Response(

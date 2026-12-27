@@ -643,7 +643,9 @@ export default function NoteEditor({
     }
 
     if (!response.ok) {
-      throw new Error(responseData.error || 'The AI request failed.');
+      const error = new Error(responseData.error || 'The AI request failed.');
+      error.code = responseData.code;
+      throw error;
     }
     if (typeof responseData.answer !== 'string' || !responseData.answer.trim()) {
       throw new Error('The AI service returned an empty response.');
@@ -1212,11 +1214,13 @@ export default function NoteEditor({
     }
 
     if (!response.ok) {
-      throw new Error(
+      const error = new Error(
         responseData && typeof responseData.error === 'string'
           ? responseData.error
           : 'Could not generate a quiz.'
       );
+      error.code = responseData.code;
+      throw error;
     }
 
     const quiz = responseData && typeof responseData === 'object'
@@ -1247,6 +1251,7 @@ export default function NoteEditor({
     });
     setActiveSubtopicId(note.id);
     setSelectedQuiz({ noteId: note.id, quiz });
+    window.dispatchEvent(new Event('ai-usage-updated'));
   };
 
   const handleMoveNote = (subtopicId, direction) => {

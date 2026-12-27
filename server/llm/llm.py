@@ -30,7 +30,7 @@ def _get_client():
 
 
 def _get_model():
-    return os.getenv("OPENAI_MODEL") or "google.gemma-3-4b-it"
+    return os.getenv("OPENAI_MODEL") or "google.gemma-4-31b"
 
 
 def generate_note_assistance(

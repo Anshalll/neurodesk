@@ -1,4 +1,4 @@
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from openai import OpenAIError
 
 from llm.llm import (
@@ -8,8 +8,49 @@ from llm.llm import (
     generate_note_quiz,
 )
 from middleware.isuserauthenticated import login_required
+from services.ai_credits import (
+    complete_reserved_ai_question,
+    get_or_create_ai_usage,
+    release_ai_question,
+    reserve_ai_question,
+    serialize_ai_usage,
+)
 
 ai_bp = Blueprint("ai", __name__, url_prefix="/api/ai")
+
+
+def _quota_exhausted_response():
+    usage = get_or_create_ai_usage(g.current_user.id)
+    return (
+        jsonify(
+            {
+                "code": "AI_CREDITS_EXHAUSTED",
+                "error": "You have used all your AI questions. Choose a plan to continue.",
+                "usage": serialize_ai_usage(usage),
+            }
+        ),
+        402,
+    )
+
+
+def _reserve_question_or_respond():
+    if reserve_ai_question(g.current_user.id):
+        return None
+    usage = get_or_create_ai_usage(g.current_user.id)
+    if (
+        usage.reserved_questions > 0
+        and usage.free_questions_remaining + usage.paid_questions_remaining > 0
+    ):
+        return (
+            jsonify(
+                {
+                    "code": "AI_REQUEST_IN_PROGRESS",
+                    "error": "An AI response is already being generated. Try again shortly.",
+                }
+            ),
+            409,
+        )
+    return _quota_exhausted_response()
 
 
 @ai_bp.route("/note-assistant", methods=["POST"])
@@ -55,24 +96,39 @@ def note_assistant():
     if not isinstance(format_mode, str) or format_mode not in {"inline", "blocks"}:
         return jsonify({"error": "Choose a valid note formatting mode."}), 400
 
-    try:
-        answer = generate_note_assistance(
-            action=action,
-            text=text.strip(),
-            question=question.strip() if isinstance(question, str) else "",
-            note_title=note_title[:200],
-            format_mode=format_mode,
-        )
-    except AIConfigurationError as error:
-        return jsonify({"error": str(error)}), 503
-    except AIResponseError as error:
-        current_app.logger.error("Note assistant returned an invalid response: %s", error)
-        return jsonify({"error": "The AI service returned an empty response."}), 502
-    except OpenAIError:
-        current_app.logger.exception("Note assistant request failed")
-        return jsonify({"error": "The AI service request failed. Please try again."}), 502
+    exhausted_response = _reserve_question_or_respond()
+    if exhausted_response:
+        return exhausted_response
 
-    return jsonify({"answer": answer}), 200
+    reservation_pending = True
+    try:
+        try:
+            answer = generate_note_assistance(
+                action=action,
+                text=text.strip(),
+                question=question.strip() if isinstance(question, str) else "",
+                note_title=note_title[:200],
+                format_mode=format_mode,
+            )
+        except AIConfigurationError as error:
+            return jsonify({"error": str(error)}), 503
+        except AIResponseError as error:
+            current_app.logger.error(
+                "Note assistant returned an invalid response: %s", error
+            )
+            return jsonify({"error": "The AI service returned an empty response."}), 502
+        except OpenAIError:
+            current_app.logger.exception("Note assistant request failed")
+            return jsonify({"error": "The AI service request failed. Please try again."}), 502
+
+        usage = complete_reserved_ai_question(g.current_user.id)
+        if not usage:
+            return _quota_exhausted_response()
+        reservation_pending = False
+        return jsonify({"answer": answer, "usage": usage}), 200
+    finally:
+        if reservation_pending:
+            release_ai_question(g.current_user.id)
 
 
 @ai_bp.route("/generate-quiz", methods=["POST"])
@@ -91,18 +147,35 @@ def generate_quiz():
     if not isinstance(note_title, str):
         return jsonify({"error": "Note title must be text."}), 400
 
-    try:
-        quiz = generate_note_quiz(
-            text=text.strip(),
-            note_title=note_title.strip()[:200],
-        )
-    except AIConfigurationError as error:
-        return jsonify({"error": str(error)}), 503
-    except AIResponseError as error:
-        current_app.logger.error("Quiz generation returned an invalid response: %s", error)
-        return jsonify({"error": "The AI service could not create a valid quiz. Please try again."}), 502
-    except OpenAIError:
-        current_app.logger.exception("Quiz generation request failed")
-        return jsonify({"error": "The AI service request failed. Please try again."}), 502
+    exhausted_response = _reserve_question_or_respond()
+    if exhausted_response:
+        return exhausted_response
 
-    return jsonify({"quiz": quiz}), 200
+    reservation_pending = True
+    try:
+        try:
+            quiz = generate_note_quiz(
+                text=text.strip(),
+                note_title=note_title.strip()[:200],
+            )
+        except AIConfigurationError as error:
+            return jsonify({"error": str(error)}), 503
+        except AIResponseError as error:
+            current_app.logger.error(
+                "Quiz generation returned an invalid response: %s", error
+            )
+            return jsonify(
+                {"error": "The AI service could not create a valid quiz. Please try again."}
+            ), 502
+        except OpenAIError:
+            current_app.logger.exception("Quiz generation request failed")
+            return jsonify({"error": "The AI service request failed. Please try again."}), 502
+
+        usage = complete_reserved_ai_question(g.current_user.id)
+        if not usage:
+            return _quota_exhausted_response()
+        reservation_pending = False
+        return jsonify({"quiz": quiz, "usage": usage}), 200
+    finally:
+        if reservation_pending:
+            release_ai_question(g.current_user.id)

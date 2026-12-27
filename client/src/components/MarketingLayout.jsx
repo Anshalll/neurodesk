@@ -4,7 +4,7 @@ import { ArrowUpRight, BookOpen, Menu, X } from 'lucide-react';
 
 const links = [
   { to: '/', label: 'Home', end: true },
-  { to: '/pricing', label: 'AI tokens' },
+  { to: '/pricing', label: 'AI questions' },
   { to: '/about', label: 'About' },
 ];
 
@@ -99,7 +99,7 @@ export function MarketingFooter() {
         </Link>
         <p>Make what you learn, yours.</p>
         <div className="flex gap-5">
-          <Link to="/pricing" className="transition hover:text-white">AI tokens</Link>
+          <Link to="/pricing" className="transition hover:text-white">AI questions</Link>
           <Link to="/about" className="transition hover:text-white">About</Link>
           <Link to="/register" className="transition hover:text-white">Get started</Link>
         </div>

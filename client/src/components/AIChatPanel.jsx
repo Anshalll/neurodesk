@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Bot,
   ChevronLeft,
@@ -11,6 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { sanitizeNoteHtml } from '../utils/noteEditorUtils';
+import { apiFetch } from '../utils/api';
 
 const suggestedPrompts = [
   'Explain this note simply',
@@ -40,7 +42,9 @@ export default function AIChatPanel({
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([]);
   const [requestError, setRequestError] = useState('');
+  const [creditsExhausted, setCreditsExhausted] = useState(false);
   const [isRequesting, setIsRequesting] = useState(false);
+  const [usage, setUsage] = useState(null);
   const [selectedContextIds, setSelectedContextIds] = useState(
     () => activeNoteId ? [activeNoteId] : []
   );
@@ -54,6 +58,31 @@ export default function AIChatPanel({
   const selectedContextNotes = availableNotes.filter((note) => {
     return selectedContextIds.includes(note.id);
   });
+
+  const refreshUsage = useCallback(async () => {
+    const response = await apiFetch('/api/payments/usage');
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error('Could not read your AI question balance.');
+    }
+    if (!response.ok) {
+      throw new Error(data.error || 'Could not load your AI question balance.');
+    }
+    setUsage(data.usage);
+  }, []);
+
+  useEffect(() => {
+    const handleUsageUpdate = () => {
+      refreshUsage().catch((error) => {
+        console.error('Could not refresh AI question balance:', error);
+      });
+    };
+    Promise.resolve().then(handleUsageUpdate);
+    window.addEventListener('ai-usage-updated', handleUsageUpdate);
+    return () => window.removeEventListener('ai-usage-updated', handleUsageUpdate);
+  }, [refreshUsage]);
 
   useEffect(() => {
     conversationRef.current?.scrollTo({
@@ -77,6 +106,7 @@ export default function AIChatPanel({
     if (!requestText && !isInsertionMode && !['note', 'context'].includes(scope)) return;
 
     setRequestError('');
+    setCreditsExhausted(false);
     setIsRequesting(true);
     setMessages((currentMessages) => [
       ...currentMessages,
@@ -94,6 +124,9 @@ export default function AIChatPanel({
 
     try {
       const answer = await onAiRequest(action, question, requestText, scope);
+      refreshUsage().catch((error) => {
+        console.error('Could not refresh AI question balance:', error);
+      });
       setMessages((currentMessages) => [
         ...currentMessages,
         {
@@ -109,6 +142,7 @@ export default function AIChatPanel({
       ]);
     } catch (error) {
       setRequestError(error instanceof Error ? error.message : 'The AI request failed.');
+      setCreditsExhausted(error?.code === 'AI_CREDITS_EXHAUSTED');
     } finally {
       setIsRequesting(false);
     }
@@ -232,12 +266,12 @@ export default function AIChatPanel({
               <h2 className="text-sm font-semibold text-white">Assistant</h2>
             </div>
             <div
-              aria-label="1,000 AI tokens left"
-              title="AI token balance"
+              aria-label={usage ? `${usage.remaining_questions} AI questions left` : 'AI question balance loading'}
+              title="AI question balance"
               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/15 bg-amber-400/[0.06] px-2.5 py-1 text-[10px] font-medium text-amber-200"
             >
               <Coins size={12} />
-              <span>1,000 tokens left</span>
+              <span>{usage ? `${usage.remaining_questions.toLocaleString()} questions left` : 'Loading balance…'}</span>
             </div>
           </header>
 
@@ -437,9 +471,14 @@ export default function AIChatPanel({
               <p className="mt-3 text-[11px] text-indigo-200">Working…</p>
             )}
             {requestError && (
-              <p role="alert" className="mt-3 text-[11px] text-rose-300">
-                {requestError}
-              </p>
+              <div role="alert" className="mt-3 text-[11px] text-rose-300">
+                <p>{requestError}</p>
+                {creditsExhausted && (
+                  <Link to="/pricing" className="mt-1 inline-block font-semibold text-indigo-300 hover:text-indigo-200">
+                    Choose a question plan
+                  </Link>
+                )}
+              </div>
             )}
 
             {messages.length === 0 && !isInsertionMode && (

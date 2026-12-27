@@ -103,7 +103,9 @@ function AppContent() {
     });
     if (!res.ok) {
       const data = await res.json();
-      throw new Error(data.error || `Roadmap request failed (status ${res.status}).`);
+      const error = new Error(data.error || `Roadmap request failed (status ${res.status}).`);
+      error.code = data.code;
+      throw error;
     }
     if (!res.body) {
       throw new Error('The server did not start the roadmap stream.');
@@ -134,7 +136,9 @@ function AppContent() {
         )));
         onRoadmapModule(event.module);
       } else if (event.type === 'error') {
-        throw new Error(event.message || 'Roadmap generation failed.');
+        const error = new Error(event.message || 'Roadmap generation failed.');
+        error.code = event.code;
+        throw error;
       } else if (event.type === 'done') {
         roadmapComplete = true;
       }

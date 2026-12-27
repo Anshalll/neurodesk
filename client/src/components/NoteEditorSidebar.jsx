@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import {
   Check,
   ChevronDown,
@@ -161,7 +162,8 @@ export default function NoteEditorSidebar({
     } catch (error) {
       setQuizGenerationError({
         noteId: note.id,
-        message: error instanceof Error ? error.message : 'Could not generate a quiz.'
+        message: error instanceof Error ? error.message : 'Could not generate a quiz.',
+        code: error?.code
       });
     } finally {
       setGeneratingQuizNoteId(null);
@@ -434,9 +436,14 @@ export default function NoteEditorSidebar({
                     </p>
                   )}
                   {quizGenerationError?.noteId === subtopic.id && (
-                    <p role="alert" className="ml-8 px-1 text-[10px] text-rose-300">
-                      {quizGenerationError.message}
-                    </p>
+                    <div role="alert" className="ml-8 px-1 text-[10px] text-rose-300">
+                      <p>{quizGenerationError.message}</p>
+                      {quizGenerationError.code === 'AI_CREDITS_EXHAUSTED' && (
+                        <Link to="/pricing" className="mt-1 inline-block font-semibold text-indigo-300 hover:text-indigo-200">
+                          Choose a question plan
+                        </Link>
+                      )}
+                    </div>
                   )}
                   {[
                     ...sampleQuizzes.filter((quiz) => quiz.noteKeywords.some((keyword) => {
