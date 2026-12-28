@@ -10,8 +10,10 @@ from db.check_db_connection import check
 from models.users import User, AuthCredential, OTP
 from models.skills import Skill, Page, Note
 from models.billing import AIUsage, Payment
+from models.streaks import StudyStreak
 from controllers.auth_controller import auth_bp
 from controllers.ai_controller import ai_bp
+from controllers.learning_controller import learning_bp
 from controllers.payment_controller import payment_bp
 from controllers.skill_controller import skill_bp
 from Errors.app_errors import AppError
@@ -95,6 +97,7 @@ def create_app():
     app.register_blueprint(auth_bp)
     app.register_blueprint(ai_bp)
     app.register_blueprint(payment_bp)
+    app.register_blueprint(learning_bp)
     app.register_blueprint(skill_bp)
 
     @app.route("/api/health", methods=["GET"])

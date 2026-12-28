@@ -9,7 +9,6 @@ import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import UserProfilePage from './pages/UserProfilePage';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { calculateSkillProgress } from './utils/helpers';
 import { apiFetch } from './utils/api';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
@@ -51,10 +50,16 @@ function AppContent() {
 
   const [skills, setSkills] = useState([]);
   const [skillsLoaded, setSkillsLoaded] = useState(false);
+  const [streak, setStreak] = useState({
+    current_streak: 0,
+    longest_streak: 0,
+    active_today: false,
+  });
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const debounceTimers = useRef({});
+  const pendingStreakUpdates = useRef(new Set());
 
   // Sync skills and notes from MySQL on authentication
   useEffect(() => {
@@ -90,9 +95,24 @@ function AppContent() {
     };
   }, [user]);
 
-  const averageProgress = skills.length > 0
-    ? Math.round(skills.reduce((acc, s) => acc + calculateSkillProgress(s), 0) / skills.length)
-    : 0;
+  useEffect(() => {
+    if (!user) return undefined;
+    let isMounted = true;
+    apiFetch('/api/learning/streak')
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Could not load learning streak (status ${response.status}).`);
+        }
+        return response.json();
+      })
+      .then((data) => {
+        if (isMounted) setStreak(data.streak);
+      })
+      .catch((error) => console.error('Could not load learning streak:', error));
+    return () => {
+      isMounted = false;
+    };
+  }, [user]);
 
   const handleCreateSkill = async (newSkill, onRoadmapModule) => {
     const res = await apiFetch('/api/skills/roadmap', {
@@ -141,6 +161,7 @@ function AppContent() {
         throw error;
       } else if (event.type === 'done') {
         roadmapComplete = true;
+        window.dispatchEvent(new Event('ai-usage-updated'));
       }
     };
 
@@ -169,6 +190,23 @@ function AppContent() {
   };
 
   const handleUpdateSkill = (skillId, updatedSkill) => {
+    const previousSkill = skills.find((item) => item.id === skillId);
+    const previousCompletedIds = new Set(
+      (previousSkill?.subtopics || [])
+        .filter((note) => note.completed)
+        .map((note) => note.id)
+    );
+    const completedNewNote = (updatedSkill.subtopics || []).some(
+      (note) => note.completed && !previousCompletedIds.has(note.id)
+    );
+    if (completedNewNote) {
+      (updatedSkill.subtopics || []).forEach((note) => {
+        if (note.completed && !previousCompletedIds.has(note.id)) {
+          pendingStreakUpdates.current.add(`${skillId}:${note.id}`);
+        }
+      });
+    }
+
     // 1. Optimistic update immediately for fluid, responsive typing in NoteEditor
     setSkills((prev) => prev.map((s) => (s.id === skillId ? { ...updatedSkill } : s)));
 
@@ -179,12 +217,30 @@ function AppContent() {
 
     debounceTimers.current[skillId] = setTimeout(async () => {
       try {
-        await apiFetch(`/api/skills/${encodeURIComponent(skillId)}`, {
+        const response = await apiFetch(`/api/skills/${encodeURIComponent(skillId)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(updatedSkill),
         });
+        if (!response.ok) {
+          throw new Error(`Skill update failed (status ${response.status}).`);
+        }
+        const hasPendingStreakUpdate = Array.from(pendingStreakUpdates.current)
+          .some((key) => key.startsWith(`${skillId}:`));
+        if (hasPendingStreakUpdate) {
+          const streakResponse = await apiFetch('/api/learning/streak');
+          if (!streakResponse.ok) {
+            throw new Error(`Could not refresh learning streak (status ${streakResponse.status}).`);
+          }
+          const streakData = await streakResponse.json();
+          setStreak(streakData.streak);
+          pendingStreakUpdates.current.forEach((key) => {
+            if (key.startsWith(`${skillId}:`)) {
+              pendingStreakUpdates.current.delete(key);
+            }
+          });
+        }
       } catch (err) {
         console.error('Failed to sync note/skill update to MySQL:', err);
       }
@@ -277,11 +333,11 @@ function AppContent() {
                     setSearchTerm={setSearchTerm}
                     onOpenCreateModal={() => setIsCreateModalOpen(true)}
                     skillsCount={skills.length}
-                    averageProgress={averageProgress}
                   />
                   <div className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 w-full overflow-hidden">
                     <Dashboard
                       skills={skills}
+                      streak={streak}
                       onDeleteSkill={handleDeleteSkill}
                       onUpdateSkill={handleUpdateSkill}
                       onOpenCreateModal={() => setIsCreateModalOpen(true)}

@@ -124,6 +124,7 @@ export default function AIChatPanel({
 
     try {
       const answer = await onAiRequest(action, question, requestText, scope);
+      window.dispatchEvent(new Event('ai-usage-updated'));
       refreshUsage().catch((error) => {
         console.error('Could not refresh AI question balance:', error);
       });
@@ -274,6 +275,14 @@ export default function AIChatPanel({
               <span>{usage ? `${usage.remaining_questions.toLocaleString()} questions left` : 'Loading balance…'}</span>
             </div>
           </header>
+          {usage && usage.remaining_questions < 50 && (
+            <div className="flex items-center justify-between gap-2 border-b border-amber-400/10 bg-amber-400/[0.04] px-4 py-2">
+              <p className="text-[10px] text-amber-100/80">Fewer than 50 AI questions left.</p>
+              <Link to="/pricing" className="shrink-0 text-[10px] font-semibold text-indigo-300 hover:text-indigo-200">
+                Buy questions
+              </Link>
+            </div>
+          )}
 
           <div ref={conversationRef} className="Scroller min-h-0 flex-1 overflow-y-auto px-4 py-5">
             <div className="mb-5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[10px] text-[#92929e]">

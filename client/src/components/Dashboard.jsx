@@ -16,7 +16,8 @@ export default function Dashboard({
   onOpenCreateModal,
   onResetDemoData,
   searchTerm,
-  setSearchTerm
+  setSearchTerm,
+  streak,
 
 }) {
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
@@ -65,12 +66,12 @@ export default function Dashboard({
     <div className="flex flex-col lg:flex-row h-full gap-5 overflow-hidden">
       {/* 1. Left Non-Scrollable Stats Banner */}
       <div className="w-full lg:w-80 xl:w-96 shrink-0 h-full overflow-hidden hidden lg:block">
-        <StatsBanner skills={skills} />
+        <StatsBanner skills={skills} streak={streak} />
       </div>
 
       {/* Mobile view of StatsBanner if smaller screen */}
       <div className="w-full shrink-0 lg:hidden">
-        <StatsBanner skills={skills} />
+        <StatsBanner skills={skills} streak={streak} />
       </div>
 
       {/* 2. Right Scrollable Skills Section (Vertical scroll with Y-axis overflow) */}

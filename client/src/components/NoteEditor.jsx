@@ -234,6 +234,15 @@ export default function NoteEditor({
     window.setTimeout(() => setSaveStatus('Saved'), 450);
   };
 
+  const handleToggleNoteComplete = () => {
+    if (!activeSubtopic) return;
+    const completed = !activeSubtopic.completed;
+    updateActiveNote({
+      completed,
+      status: completed ? 'mastered' : 'in_progress'
+    });
+  };
+
   const updateCursorPos = () => {
     const selection = window.getSelection();
     const editor = editorRef.current;
@@ -1283,24 +1292,31 @@ export default function NoteEditor({
   };
 
   // Copy and download the plain-text version of the note
-  const handleDownloadNote = (note = activeSubtopic) => {
+  const handleDownloadNote = (note = activeSubtopic, format = 'txt') => {
     if (!note) return;
 
     const sanitizedContent = sanitizeNoteHtml(note.content || '');
     const parsedNote = new DOMParser().parseFromString(sanitizedContent, 'text/html');
     const noteText = parsedNote.body.innerText || parsedNote.body.textContent || '';
-
-    const blob = new Blob([noteText], { type: 'text/plain;charset=utf-8;' });
+    const safeTitle = note.title.replace(/[^a-z0-9_-]/gi, '_') || 'note';
+    const isHtml = format === 'html';
+    const fileContent = isHtml
+      ? `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(note.title)}</title><style>body{max-width:800px;margin:40px auto;padding:0 24px;font:16px/1.7 system-ui,sans-serif;color:#18181b}pre{overflow:auto;padding:16px;background:#f4f4f5;border-radius:8px}blockquote{border-left:3px solid #818cf8;padding-left:16px;color:#52525b}</style></head><body><h1>${escapeHtml(note.title)}</h1>${sanitizedContent}</body></html>`
+      : noteText;
+    const blob = new Blob([fileContent], {
+      type: isHtml ? 'text/html;charset=utf-8;' : 'text/plain;charset=utf-8;'
+    });
     const downloadUrl = URL.createObjectURL(blob);
     const downloadLink = document.createElement('a');
     downloadLink.href = downloadUrl;
     downloadLink.setAttribute(
       'download',
-      `${note.title.replace(/[^a-z0-9]/gi, '_')}.txt`
+      `${safeTitle}.${isHtml ? 'html' : 'txt'}`
     );
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
   };
 
   const handleCopyNote = async () => {
@@ -1341,6 +1357,8 @@ export default function NoteEditor({
         onCopyNote={handleCopyNote}
         copyFeedback={copyFeedback}
         onDownloadNote={handleDownloadNote}
+        onDownloadFormattedNote={() => handleDownloadNote(activeSubtopic, 'html')}
+        onToggleComplete={handleToggleNoteComplete}
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
         saveStatus={saveStatus}

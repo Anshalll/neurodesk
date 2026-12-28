@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Download,
+  FileCode2,
   FileText,
   Plus,
   SidebarClose,
@@ -18,6 +19,8 @@ export default function NoteEditorHeader({
   onCopyNote,
   copyFeedback,
   onDownloadNote,
+  onDownloadFormattedNote,
+  onToggleComplete,
   isSidebarOpen,
   onToggleSidebar,
   saveStatus
@@ -67,6 +70,19 @@ export default function NoteEditorHeader({
               <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
               {saveStatus}
             </span>
+            <button
+              type="button"
+              onClick={onToggleComplete}
+              aria-pressed={Boolean(activeSubtopic.completed)}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors ${
+                activeSubtopic.completed
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+                  : 'border-white/10 text-[#a1a1aa] hover:border-emerald-500/30 hover:text-emerald-300'
+              }`}
+            >
+              <Check className="h-3 w-3" />
+              {activeSubtopic.completed ? 'Completed' : 'Mark complete'}
+            </button>
           </>
         )}
 
@@ -84,6 +100,15 @@ export default function NoteEditorHeader({
           title="Save note as .txt file"
         >
           <Download className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          onClick={onDownloadFormattedNote}
+          className="p-1.5 rounded text-[#a1a1aa] hover:text-white hover:bg-[#27272a] transition-colors"
+          title="Download formatted note as HTML"
+          aria-label="Download formatted note as HTML"
+        >
+          <FileCode2 className="w-3.5 h-3.5" />
         </button>
 
         <button

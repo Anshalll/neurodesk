@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { calculateSkillProgress } from '../utils/helpers';
 
-export default function StatsBanner({ skills = [] }) {
+export default function StatsBanner({ skills = [], streak }) {
   const totalSkills = skills.length;
   
   const averageProgress = totalSkills > 0
@@ -114,7 +114,9 @@ export default function StatsBanner({ skills = [] }) {
                 <div className="text-[10px] text-[#71717a]">Consecutive learning</div>
               </div>
             </div>
-            <span className="text-base font-bold text-amber-400 font-mono">12 Days</span>
+            <span className="text-base font-bold text-amber-400 font-mono">
+              {streak?.current_streak || 0} {streak?.current_streak === 1 ? 'Day' : 'Days'}
+            </span>
           </div>
         </div>
       </div>

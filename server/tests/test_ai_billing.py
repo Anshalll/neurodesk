@@ -8,8 +8,11 @@ import jwt
 from flask import Flask
 
 from controllers import ai_controller, payment_controller
+from controllers import learning_controller, skill_controller
 from db.db import db
 from models.billing import AIUsage, Payment
+from models.skills import Skill
+from models.streaks import StudyStreak, calculate_streak_summary
 from models.users import AuthCredential, User
 from services.ai_credits import release_ai_question, reserve_ai_question
 
@@ -26,7 +29,9 @@ class AIBillingTests(unittest.TestCase):
         )
         db.init_app(cls.app)
         cls.app.register_blueprint(ai_controller.ai_bp)
+        cls.app.register_blueprint(learning_controller.learning_bp)
         cls.app.register_blueprint(payment_controller.payment_bp)
+        cls.app.register_blueprint(skill_controller.skill_bp)
 
     def setUp(self):
         with self.app.app_context():
@@ -159,6 +164,72 @@ class AIBillingTests(unittest.TestCase):
             self.assertEqual(usage.reserved_questions, 1)
             self.assertEqual(usage.total_questions_used, 0)
             release_ai_question(self.user_id)
+
+    def test_completing_a_note_records_a_daily_streak_once(self):
+        with self.app.app_context():
+            skill = Skill(
+                id="skill_streak_test",
+                user_id=self.user_id,
+                name="Streak test",
+                progress_mode="auto",
+                subtopics=[
+                    {
+                        "id": "note_streak_test",
+                        "title": "First note",
+                        "completed": False,
+                        "status": "in_progress",
+                        "content": "",
+                    }
+                ],
+            )
+            db.session.add(skill)
+            db.session.commit()
+            client = self.app.test_client()
+            headers = {"Authorization": f"Bearer {self.token}"}
+            body = {
+                "subtopics": [
+                    {
+                        "id": "note_streak_test",
+                        "title": "First note",
+                        "completed": True,
+                        "status": "mastered",
+                        "content": "",
+                    }
+                ]
+            }
+
+            with patch.object(skill_controller, "_sync_skill_pages_and_notes"):
+                first_response = client.put(
+                    "/api/skills/skill_streak_test",
+                    headers=headers,
+                    json=body,
+                )
+                second_response = client.put(
+                    "/api/skills/skill_streak_test",
+                    headers=headers,
+                    json=body,
+                )
+
+            activity_dates = [
+                row.activity_date
+                for row in StudyStreak.query.filter_by(user_id=self.user_id)
+            ]
+            streak_response = client.get(
+                "/api/learning/streak",
+                headers=headers,
+            )
+            self.assertEqual(first_response.status_code, 200)
+            self.assertEqual(second_response.status_code, 200)
+            self.assertEqual(len(activity_dates), 1)
+            self.assertEqual(streak_response.status_code, 200)
+            self.assertEqual(streak_response.json["streak"]["current_streak"], 1)
+            self.assertEqual(
+                calculate_streak_summary(
+                    activity_dates,
+                    today=activity_dates[0],
+                )["current_streak"],
+                1,
+            )
 
     def test_captured_payment_adds_questions_only_once(self):
         key_secret = "test-razorpay-secret"

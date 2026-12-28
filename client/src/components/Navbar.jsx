@@ -1,20 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Plus, Search, BookOpen, CheckCircle2,
+  Plus, Search, BookOpen, Coins,
   User, LogOut, ChevronDown, Settings
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { apiFetch } from '../utils/api';
 
 export default function Navbar({
   searchTerm,
   setSearchTerm,
   onOpenCreateModal,
-  averageProgress = 0,
 }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [remainingQuestions, setRemainingQuestions] = useState(null);
   const dropRef = useRef(null);
 
   // Close dropdown on outside click
@@ -26,6 +27,29 @@ export default function Navbar({
     }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refreshUsage = () => {
+      apiFetch('/api/payments/usage')
+        .then(async (response) => {
+          if (!response.ok) {
+            throw new Error(`Could not load AI question balance (status ${response.status}).`);
+          }
+          return response.json();
+        })
+        .then((data) => {
+          if (active) setRemainingQuestions(data.usage.remaining_questions);
+        })
+        .catch((error) => console.error('Could not load AI question balance:', error));
+    };
+    refreshUsage();
+    window.addEventListener('ai-usage-updated', refreshUsage);
+    return () => {
+      active = false;
+      window.removeEventListener('ai-usage-updated', refreshUsage);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -88,11 +112,19 @@ export default function Navbar({
 
         {/* Right Action Items */}
         <div className="flex items-center gap-3">
-          {/* Avg Progress Badge */}
-          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#18181b] border border-[#27272a] text-indigo-400 text-xs font-mono font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Avg {averageProgress}%</span>
+          <div className="flex items-center gap-1.5 rounded-lg border border-amber-400/15 bg-amber-400/[0.06] px-2.5 py-1.5 text-[10px] font-medium text-amber-200 sm:text-xs">
+            <Coins className="h-3.5 w-3.5 shrink-0" />
+            <span>{remainingQuestions === null ? '…' : `${remainingQuestions.toLocaleString()} questions`}</span>
           </div>
+          {remainingQuestions !== null && remainingQuestions < 50 && (
+            <Link
+              to="/pricing"
+              className="rounded-lg bg-indigo-500 px-2 py-1.5 text-[9px] font-semibold text-white hover:bg-indigo-400 sm:px-2.5 sm:text-[10px]"
+            >
+              <span className="sm:hidden">Buy</span>
+              <span className="hidden sm:inline">Buy questions</span>
+            </Link>
+          )}
 
           {/* New Skill CTA */}
           <button

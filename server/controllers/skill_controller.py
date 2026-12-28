@@ -23,6 +23,7 @@ from llm.llm import (
     open_skill_roadmap_stream,
 )
 from models.skills import Skill, Page, Note
+from models.streaks import record_study_activity
 from middleware.isuserauthenticated import get_authenticated_user
 from services.ai_credits import (
     complete_reserved_ai_question,
@@ -557,8 +558,21 @@ def update_skill(skill_id):
 
     # When notes/pages/subtopics are updated, sync directly into `pages` and `notes` tables
     if "subtopics" in data:
+        previously_completed = {
+            subtopic.get("id")
+            for subtopic in (skill.subtopics or [])
+            if isinstance(subtopic, dict) and subtopic.get("completed")
+        }
+        newly_completed = any(
+            isinstance(subtopic, dict)
+            and subtopic.get("completed")
+            and subtopic.get("id") not in previously_completed
+            for subtopic in data["subtopics"]
+        )
         skill.subtopics = data["subtopics"]
         _sync_skill_pages_and_notes(skill.id, user.id, data["subtopics"])
+        if newly_completed:
+            record_study_activity(user.id)
     elif "pages" in data:
         _sync_skill_pages_and_notes(skill.id, user.id, data["pages"])
 
@@ -657,6 +671,7 @@ def update_page(page_id):
         return jsonify({"error": "Page not found"}), 404
 
     data = request.get_json(silent=True) or {}
+    newly_completed = "completed" in data and data["completed"] and not page.completed
     if "title" in data:
         page.title = data["title"].strip()
     if "emoji" in data:
@@ -683,6 +698,9 @@ def update_page(page_id):
                 content=data["content"],
             )
             db.session.add(note)
+
+    if newly_completed:
+        record_study_activity(user.id)
 
     db.session.commit()
     return jsonify({"page": page.to_dict()}), 200

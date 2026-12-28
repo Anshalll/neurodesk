@@ -1,6 +1,7 @@
 # Billing setup
 
 AI usage and payment records are stored in the `ai_usage` and `payments` tables.
+Completed-note learning activity is stored in the `study_streaks` table.
 The backend's existing `db.create_all()` startup step creates these tables; the
 database user therefore needs permission to create tables during deployment.
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ArrowUpRight, BookOpen, Menu, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const links = [
   { to: '/', label: 'Home', end: true },
@@ -10,6 +11,7 @@ const links = [
 
 export function MarketingNav() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.07] bg-[#0d0e13]/85 backdrop-blur-xl">
@@ -37,14 +39,16 @@ export function MarketingNav() {
         </div>
 
         <div className="hidden items-center gap-5 md:flex">
-          <Link to="/login" className="text-[13px] font-semibold text-zinc-300 transition hover:text-white">
-            Sign in
-          </Link>
+          {!user && (
+            <Link to="/login" className="text-[13px] font-semibold text-zinc-300 transition hover:text-white">
+              Sign in
+            </Link>
+          )}
           <Link
-            to="/register"
+            to={user ? '/dashboard' : '/register'}
             className="group inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[13px] font-bold text-[#111116] transition hover:bg-indigo-100"
           >
-            Start learning <ArrowUpRight size={15} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            {user ? 'Dashboard' : 'Start learning'} <ArrowUpRight size={15} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </Link>
         </div>
 
@@ -76,11 +80,13 @@ export function MarketingNav() {
               </NavLink>
             ))}
             <div className="mt-3 flex gap-3 border-t border-white/[0.07] pt-4">
-              <Link to="/login" onClick={() => setMenuOpen(false)} className="flex-1 rounded-xl border border-white/10 py-3 text-center text-sm font-semibold text-zinc-200">
-                Sign in
-              </Link>
-              <Link to="/register" onClick={() => setMenuOpen(false)} className="flex-1 rounded-xl bg-white py-3 text-center text-sm font-bold text-[#111116]">
-                Start learning
+              {!user && (
+                <Link to="/login" onClick={() => setMenuOpen(false)} className="flex-1 rounded-xl border border-white/10 py-3 text-center text-sm font-semibold text-zinc-200">
+                  Sign in
+                </Link>
+              )}
+              <Link to={user ? '/dashboard' : '/register'} onClick={() => setMenuOpen(false)} className="flex-1 rounded-xl bg-white py-3 text-center text-sm font-bold text-[#111116]">
+                {user ? 'Dashboard' : 'Start learning'}
               </Link>
             </div>
           </div>
