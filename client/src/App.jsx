@@ -10,6 +10,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import UserProfilePage from './pages/UserProfilePage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { apiFetch } from './utils/api';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
@@ -418,10 +419,18 @@ function AppContent() {
 
 // ─── Root ────────────────────────────────────────────────────────────────────
 export default function App() {
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppContent />
+        {googleClientId ? (
+          <GoogleOAuthProvider clientId={googleClientId}>
+            <AppContent />
+          </GoogleOAuthProvider>
+        ) : (
+          <AppContent />
+        )}
       </AuthProvider>
     </BrowserRouter>
   );

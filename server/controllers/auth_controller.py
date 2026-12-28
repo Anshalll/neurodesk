@@ -5,6 +5,7 @@ import time
 from datetime import datetime, timedelta, timezone
 import jwt
 from flask import Blueprint, current_app, jsonify, request
+import requests
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from Errors.app_errors import (
@@ -65,6 +66,50 @@ def _clear_auth_cookie(response):
         samesite=current_app.config["JWT_COOKIE_SAMESITE"],
     )
     return response
+
+
+def _google_identity(credential):
+    client_id = current_app.config.get("GOOGLE_CLIENT_ID")
+    if not client_id:
+        return None, "Google sign-in is not configured.", 503
+
+    try:
+        response = requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": credential},
+            timeout=5,
+        )
+    except requests.RequestException:
+        current_app.logger.exception("Could not verify Google ID token.")
+        return None, "Google sign-in is temporarily unavailable.", 502
+
+    if response.status_code != 200:
+        return None, "Google sign-in credential is invalid or expired.", 401
+
+    try:
+        claims = response.json()
+    except ValueError:
+        return None, "Google sign-in credential is invalid or expired.", 401
+
+    if not isinstance(claims, dict):
+        return None, "Google sign-in credential is invalid or expired.", 401
+
+    email_verified = claims.get("email_verified")
+    if (
+        claims.get("aud") != client_id
+        or claims.get("iss")
+        not in {"accounts.google.com", "https://accounts.google.com"}
+        or not claims.get("sub")
+        or str(email_verified).lower() != "true"
+    ):
+        return None, "Google sign-in credential is invalid or expired.", 401
+
+    email = (claims.get("email") or "").strip().lower()
+    if not _is_valid_email(email) or len(email) > 100:
+        return None, "Google account does not have a verified email address.", 401
+
+    name = (claims.get("name") or email.split("@", 1)[0]).strip()[:100]
+    return {"email": email, "name": name or email.split("@", 1)[0]}, None, None
 
 
 @auth_bp.route("/register", methods=["POST"])
@@ -135,10 +180,6 @@ def login():
     if not credential or not check_password_hash(credential.password_hash, password):
         return jsonify({"error": "Invalid email or password."}), 401
 
-    if not credential.token_version:
-        credential.token_version = secrets.token_hex(16)
-        db.session.commit()
-
     token = _create_access_token(user, credential)
     response = jsonify(
         {
@@ -153,13 +194,21 @@ def login():
 @auth_bp.route("/google", methods=["POST"])
 def google_auth():
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "alex.student@gmail.com").strip().lower()
-    name = (data.get("name") or "Alex Student").strip()
+    google_credential = data.get("credential")
+    if not isinstance(google_credential, str):
+        google_credential = ""
+    google_credential = google_credential.strip()
+    if not google_credential:
+        return jsonify({"error": "A Google sign-in credential is required."}), 400
 
-    user = User.query.filter_by(email=email).first()
+    identity, error, status = _google_identity(google_credential)
+    if error:
+        return jsonify({"error": error}), status
+
+    user = User.query.filter_by(email=identity["email"]).first()
     if not user:
         token_version = secrets.token_hex(16)
-        user = User(name=name, email=email)
+        user = User(name=identity["name"], email=identity["email"])
         db.session.add(user)
         db.session.flush()
 
@@ -170,7 +219,6 @@ def google_auth():
             token_version=token_version,
         )
         db.session.add(credential)
-        db.session.commit()
     else:
         credential = AuthCredential.query.filter_by(user_id=user.id).first()
         if not credential:
@@ -181,7 +229,12 @@ def google_auth():
                 token_version=secrets.token_hex(16),
             )
             db.session.add(credential)
-            db.session.commit()
+        else:
+            credential.email_verified = True
+            if not credential.token_version:
+                credential.token_version = secrets.token_hex(16)
+
+    db.session.commit()
 
     if not credential.token_version:
         credential.token_version = secrets.token_hex(16)

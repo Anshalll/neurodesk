@@ -210,19 +210,20 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Google OAuth demo / backend login
-  const loginWithGoogle = useCallback(async () => {
+  // Verify a Google ID token with the backend and establish the app session.
+  const loginWithGoogle = useCallback(async (credential) => {
     setLoading(true);
     setError(null);
     try {
+      if (!credential) {
+        throw new Error('Google did not provide a sign-in credential.');
+      }
+
       const res = await apiFetch('/api/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          name: 'Alex Student',
-          email: 'alex.student@gmail.com',
-        }),
+        body: JSON.stringify({ credential }),
       });
 
       const data = await res.json().catch(() => ({}));
